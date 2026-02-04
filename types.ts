@@ -9,7 +9,7 @@ export type appointment = {
 export type medicine = {
     name: string;
     quantity: number;
-    times: string[];
+    times: Date[];
     days: day[];
 };
 

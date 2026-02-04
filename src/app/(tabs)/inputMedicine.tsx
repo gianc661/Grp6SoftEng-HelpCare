@@ -1,17 +1,20 @@
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Pressable, Platform } from 'react-native';
 import TextBox from '@/components/textBox';
 import Button from '@/components/button';
-import { useState } from "react";
+import { SetStateAction, useState } from "react";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Profile, medicine, day } from 'types';
 import WarningModal from '@/components/warningModal';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { TextInput } from 'react-native';
 
 const DAYS: day[] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 export default function AddMedicine() {
     const [medicineName, setMedicineName] = useState("");
-    const [time, setTime] = useState("");
-    const [times, setTimes] = useState<string[]>([]);
+    const [selectedTime, setSelectedTime] = useState(new Date());
+    const [showTimePicker, setShowTimePicker] = useState(false);
+    const [times, setTimes] = useState<Date[]>([]);
     const [quantity, setQuantity] = useState("");
     const [selectedDays, setSelectedDays] = useState<day[]>([]);
     const [warningModalVisible, setWarningModalVisible] = useState(false);
@@ -26,17 +29,43 @@ export default function AddMedicine() {
     };
 
     const addTime = () => {
-        if (time === "") {
-            setWarningText("Please enter a time");
+        if (!selectedTime) {
+            setWarningText("Please pick a time");
             setWarningModalVisible(true);
             return;
         }
-        setTimes([...times, time]);
-        setTime("");
+        setTimes([...times, selectedTime]);
+        setSelectedTime(new Date());
+        setShowTimePicker(false);
     };
 
     const removeTime = (index: number) => {
         setTimes(times.filter((_, i) => i !== index));
+    };
+
+    const toggleTimePicker = () => {
+        setShowTimePicker(!showTimePicker);
+    };
+
+    const onChange = ({type}: any, selectedTime: SetStateAction<Date> | undefined) => {
+        if (type === "set" && selectedTime) {
+            setSelectedTime(selectedTime);
+        } else {
+            setShowTimePicker(false);
+        }
+    };
+
+    const handleTimeChange = (event: any, date?: Date) => {
+        if (date) setSelectedTime(date);
+        setShowTimePicker(false);
+    };
+
+    const formatTime = (date: Date) => {
+        try {
+            return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+        } catch {
+            return String(date);
+        }
     };
 
     const saveMedicine = async () => {
@@ -103,22 +132,56 @@ export default function AddMedicine() {
 
                     <View className="flex flex-col">
                         <Text className="text-pink-500 text-lg font-Milliard-Bold mb-2">Times</Text>
-                        <View className="flex flex-row gap-2">
-                            <View className="flex-1">
-                                <TextBox 
-                                    width="w-full" 
-                                    placeholder="Time (e.g., 8:00 AM)" 
-                                    onChangeText={setTime} 
-                                    value={time} 
+                        <View className="flex flex-col gap-2 mb-2">
+                      
+                            {showTimePicker && (
+                                <DateTimePicker
+                                    value={selectedTime}
+                                    mode="time"
+                                    display="spinner"
+                                    onChange={onChange}
                                 />
-                            </View>
-                            <Button placeholder="Add" onPress={addTime} width="w-20" />
+                            )}
+
+                            {showTimePicker && Platform.OS === 'ios' && (
+                                <View style={{flexDirection: 'row', justifyContent: 'space-around'}}>
+                                    <TouchableOpacity
+                                        onPress={toggleTimePicker}>
+                                        <Text className="text-pink-500 font-Milliard-Bold">Cancel</Text>
+                                    </TouchableOpacity>
+
+                                    <TouchableOpacity
+                                        onPress={() => {
+                                            setShowTimePicker(false);
+                                            handleTimeChange(null, selectedTime);
+                                        }}>
+                                        <Text className="text-pink-500 font-Milliard-Bold">Confirm</Text>
+                                    </TouchableOpacity>    
+                                </View>)}
+
+                            {!showTimePicker && (
+                                <Pressable
+                                    onPress={toggleTimePicker}
+                                >
+                                    <TextInput
+                                        className="w-1/3 px-4 py-2 border border-pink-300 rounded-lg font-Milliard-Medium text-xl text-pink-500 bg-pink-50 text-center"
+                                        placeholder="Select Time"
+                                        editable={false}
+                                        onChangeText={handleTimeChange}
+                                        value={formatTime(selectedTime)}
+                                        onPressIn={toggleTimePicker}
+                                    />
+                                </Pressable>
+                            )}
+        
+                        
                         </View>
+                        <Button placeholder="Add Time" onPress={addTime} width="w-full" />
                         {times.length > 0 && (
                             <View className="flex flex-col gap-2 mt-2">
                                 {times.map((t, index) => (
                                     <View key={index} className="flex flex-row justify-between items-center bg-pink-100 p-3 rounded-lg">
-                                        <Text className="text-pink-500 font-Milliard-Medium">{t}</Text>
+                                        <Text className="text-pink-500 font-Milliard-Medium">{formatTime(t)}</Text>
                                         <TouchableOpacity onPress={() => removeTime(index)}>
                                             <Text className="text-pink-500 font-Milliard-Bold">✕</Text>
                                         </TouchableOpacity>
@@ -158,6 +221,7 @@ export default function AddMedicine() {
                     </View>
                 </View>
             </ScrollView>
+            
             <WarningModal 
                 isOpen={warningModalVisible} 
                 onClose={() => setWarningModalVisible(false)} 
